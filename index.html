@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Mystery Shop Tycoon</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Cinzel:wght@400;600;700&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="mystery-shop-tycoon.css">
+</head>
+
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div id="app">
+
+        <header>
+            <div class="shop-title">
+                <div class="main">🔮 Mystery Shop</div>
+                <div class="sub">TYCOON</div>
+            </div>
+            <div class="coins-display">
+                <div class="coins-amount" id="coin-display">💵 30</div>
+                <div class="coins-rate" id="rate-display">+0/sec</div>
+            </div>
+        </header>
+
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-val" id="stat-total">💵 0</div>
+                <div class="stat-label">Total Earned</div>
+            </div>
+            <div class="stat">
+                <div class="stat-val" id="stat-active">✨ 1</div>
+                <div class="stat-label">Active Relics</div>
+            </div>
+            <div class="stat">
+                <div class="stat-val" id="stat-rate">⚡ 2</div>
+                <div class="stat-label">Income/Sec</div>
+            </div>
+        </div>
+
+        <div class="tap-zone" id="tap-zone">
+            <span class="shop-icon">🏪</span>
+            <div class="tap-label">TAP TO EARN</div>
+            <div class="tap-sub">+1 coin per tap</div>
+        </div>
+
+        <div class="area-tabs" id="area-tabs"></div>
+
+        <div class="item-list" id="item-list"></div>
+
+    </div>
+
+    <!-- Notification -->
+    <div id="notif"></div>
+
+
+    <!-- Puzzle Modal -->
+    <div id="puzzle-overlay">
+        <div class="puzzle-box">
+            <div class="puzzle-icon" id="pz-icon">🗝️</div>
+            <div class="puzzle-title" id="pz-title">Unlock Item</div>
+            <div class="puzzle-hint" id="pz-hint">Solve the challenge to activate this relic</div>
+            <div id="pz-content"></div>
+            <div class="puzzle-buttons">
+                <button class="btn-cancel" onclick="closePuzzle()">Cancel</button>
+                <button class="btn-confirm" id="pz-confirm" onclick="confirmPuzzle()" disabled>✨ Activate</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // ═══════════════════════════════════════════════════
+        // GAME STATE
+        // ═══════════════════════════════════════════════════
+        const AREAS = [
+            { id: "shop", label: "🏪 Shop" },
+            { id: "basement", label: "🕯️ Basement" },
+            { id: "forest", label: "🌲 Forest" },
+            { id: "ruins", label: "🏛️ Ruins" },
+            { id: "lab", label: "🔬 Lab" },
+        ];
+
+        const ITEMS_DB = [
+            { id: 1, name: "Cursed Chest", emoji: "🗝️", income: 2, cost: 0, area: "shop", puzzleType: "pattern" },
+            { id: 2, name: "Rusted Golem", emoji: "🤖", income: 5, cost: 120, area: "shop", puzzleType: "quiz" },
+            { id: 3, name: "Whispering Tome", emoji: "📖", income: 8, cost: 250, area: "shop", puzzleType: "math" },
+            { id: 4, name: "Moonveil Mirror", emoji: "🪞", income: 12, cost: 480, area: "shop", puzzleType: "quiz" },
+            { id: 5, name: "Fortune Candle", emoji: "🕯️", income: 16, cost: 720, area: "shop", puzzleType: "pattern" },
+
+            { id: 6, name: "Ancient Vial", emoji: "🧪", income: 22, cost: 1100, area: "basement", puzzleType: "math" },
+            { id: 7, name: "Shadow Skull", emoji: "💀", income: 30, cost: 1700, area: "basement", puzzleType: "quiz" },
+            { id: 8, name: "Crystal Orb", emoji: "🔮", income: 42, cost: 2600, area: "basement", puzzleType: "pattern" },
+            { id: 9, name: "Batwing Lantern", emoji: "🏮", income: 55, cost: 3600, area: "basement", puzzleType: "math" },
+
+            { id: 10, name: "Forest Spirit", emoji: "🌲", income: 70, cost: 5200, area: "forest", puzzleType: "quiz" },
+            { id: 11, name: "Enchanted Bow", emoji: "🏹", income: 92, cost: 7600, area: "forest", puzzleType: "pattern" },
+            { id: 12, name: "Sprite Bell", emoji: "🔔", income: 120, cost: 9800, area: "forest", puzzleType: "math" },
+            { id: 13, name: "Golden Acorn", emoji: "🌰", income: 155, cost: 12800, area: "forest", puzzleType: "quiz" },
+
+            { id: 14, name: "Stone Tablet", emoji: "📜", income: 190, cost: 16500, area: "ruins", puzzleType: "pattern" },
+            { id: 15, name: "Golem Core", emoji: "⚙️", income: 240, cost: 23000, area: "ruins", puzzleType: "math" },
+            { id: 16, name: "Sun Dial", emoji: "☀️", income: 300, cost: 31500, area: "ruins", puzzleType: "quiz" },
+            { id: 17, name: "Pharaoh Mask", emoji: "🎭", income: 390, cost: 42000, area: "ruins", puzzleType: "pattern" },
+
+            { id: 18, name: "Quantum Prism", emoji: "💠", income: 480, cost: 56000, area: "lab", puzzleType: "math" },
+            { id: 19, name: "Nano Familiar", emoji: "🧬", income: 620, cost: 75000, area: "lab", puzzleType: "quiz" },
+            { id: 20, name: "Starlight Reactor", emoji: "🌌", income: 820, cost: 99000, area: "lab", puzzleType: "pattern" },
+            { id: 21, name: "Time Coil", emoji: "🌀", income: 1100, cost: 140000, area: "lab", puzzleType: "math" },
+        ];
+
+        const PATTERN_PUZZLES = [
+            [1, 0, 1, 0, 1, 0, 1, 0, 1],
+            [0, 1, 0, 1, 1, 1, 0, 1, 0],
+            [1, 1, 0, 0, 1, 0, 0, 1, 1],
+            [1, 0, 0, 1, 1, 0, 1, 1, 1],
+            [0, 0, 1, 1, 1, 0, 1, 0, 0],
+            [1, 1, 1, 0, 0, 0, 1, 1, 1],
+            [1, 0, 1, 1, 0, 1, 0, 1, 0],
+            [0, 1, 1, 0, 1, 0, 1, 0, 1],
+        ];
+
+        const QUIZ_PUZZLES = [
+            {
+                question: "Which answer is the opposite of 'ancient'?",
+                options: ["Old", "Modern", "Dusty", "Sacred"],
+                answer: 1
+            },
+            {
+                question: "A shop earns 12 coins every second. How many coins in 5 seconds?",
+                options: ["48", "50", "60", "72"],
+                answer: 2
+            },
+            {
+                question: "Which word best fits: Magic is to wand as archer is to ____?",
+                options: ["Bow", "Helmet", "Map", "Torch"],
+                answer: 0
+            },
+            {
+                question: "If a relic costs 800 and you have 950 coins, how many remain after buying it?",
+                options: ["100", "120", "150", "180"],
+                answer: 2
+            },
+            {
+                question: "Which one is a pattern: 2, 4, 6, 8, __ ?",
+                options: ["9", "10", "12", "14"],
+                answer: 1
+            },
+            {
+                question: "Which area sounds most scientific?",
+                options: ["Forest", "Basement", "Lab", "Ruins"],
+                answer: 2
+            }
+        ];
+
+        const MATH_PUZZLES = [
+            { question: "Solve: 7 + 5 × 2", answer: "17" },
+            { question: "Solve: 36 ÷ 6 + 8", answer: "14" },
+            { question: "Solve: 15 + 15 + 15", answer: "45" },
+            { question: "Solve: 9 × 4 - 7", answer: "29" },
+            { question: "Solve: 64 ÷ 8 × 3", answer: "24" },
+            { question: "Solve: 5² + 6", answer: "31" },
+            { question: "Solve: 18 + 24 ÷ 6", answer: "22" },
+            { question: "Solve: 11 × 3 + 2", answer: "35" }
+        ];
+
+        const AREA_UNLOCK_COST = [0, 600, 4000, 12000, 50000];
+
+        let state = {
+            coins: 30,
+            totalEarned: 0,
+            items: {},
+            areas: [true, false, false, false, false],
+            activeArea: "shop",
+        };
+
+        ITEMS_DB.forEach(item => {
+            state.items[item.id] = {
+                unlocked: item.id === 1,
+                activated: item.id === 1,
+            };
+        });
+
+        function normalizeLoadedState() {
+            ITEMS_DB.forEach(item => {
+                if (!state.items[item.id]) {
+                    state.items[item.id] = { unlocked: false, activated: false };
+                }
+            });
+            state.items[1].unlocked = true;
+            state.items[1].activated = true;
+            if (!Array.isArray(state.areas) || state.areas.length !== AREAS.length) {
+                state.areas = [true, false, false, false, false];
+            }
+            if (!AREAS.some(a => a.id === state.activeArea)) {
+                state.activeArea = "shop";
+            }
+        }
+
+        function saveGame() {
+            try {
+                localStorage.setItem("mst_save", JSON.stringify({
+                    coins: state.coins,
+                    totalEarned: state.totalEarned,
+                    items: state.items,
+                    areas: state.areas,
+                    activeArea: state.activeArea,
+                    saveTime: Date.now(),
+                }));
+            } catch (e) { }
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem("mst_save");
+                if (!raw) return;
+                const s = JSON.parse(raw);
+                state.coins = s.coins || 30;
+                state.totalEarned = s.totalEarned || 0;
+                state.items = s.items || state.items;
+                state.areas = s.areas || state.areas;
+                state.activeArea = s.activeArea || "shop";
+                normalizeLoadedState();
+
+                if (s.saveTime) {
+                    const elapsed = Math.min((Date.now() - s.saveTime) / 1000, 28800);
+                    const offline = Math.floor(getIncomePerSec() * elapsed);
+                    if (offline > 0) {
+                        state.coins += offline;
+                        state.totalEarned += offline;
+                        showNotif(`🌙 Offline earnings: +💵${offline.toLocaleString()}`);
+                    }
+                }
+            } catch (e) { }
+        }
+
+        function getIncomePerSec() {
+            return ITEMS_DB.reduce((sum, item) => sum + (state.items[item.id]?.activated ? item.income : 0), 0);
+        }
+
+        function getActiveCount() {
+            return Object.values(state.items).filter(i => i.activated).length;
+        }
+
+        function addCoins(n) {
+            state.coins += n;
+            state.totalEarned += n;
+        }
+
+        let puzzleItemId = null;
+        let activePuzzleMode = null;
+        let puzzleSolved = false;
+        let puzzleTarget = [];
+        let puzzleGrid = [];
+        let currentQuiz = null;
+        let selectedQuizAnswer = null;
+        let currentMath = null;
+
+        function setPuzzleSolved(value) {
+            puzzleSolved = value;
+            document.getElementById("pz-confirm").disabled = !value;
+        }
+
+        function getPuzzleData(item) {
+            if (item.puzzleType === "quiz") return QUIZ_PUZZLES[item.id % QUIZ_PUZZLES.length];
+            if (item.puzzleType === "math") return MATH_PUZZLES[item.id % MATH_PUZZLES.length];
+            return PATTERN_PUZZLES[item.id % PATTERN_PUZZLES.length];
+        }
+
+        function openPuzzle(itemId) {
+            const item = ITEMS_DB.find(i => i.id === itemId);
+            if (!item) return;
+
+            puzzleItemId = itemId;
+            activePuzzleMode = item.puzzleType || "pattern";
+            setPuzzleSolved(false);
+
+            document.getElementById("pz-icon").textContent = item.emoji;
+            document.getElementById("pz-title").textContent = "Unlock " + item.name;
+
+            if (activePuzzleMode === "quiz") {
+                renderQuizPuzzle(getPuzzleData(item));
+            } else if (activePuzzleMode === "math") {
+                renderMathPuzzle(getPuzzleData(item));
+            } else {
+                renderPatternPuzzle(getPuzzleData(item));
+            }
+
+            document.getElementById("puzzle-overlay").classList.add("open");
+        }
+
+        function renderPatternPuzzle(target) {
+            puzzleTarget = target.slice();
+            puzzleGrid = new Array(9).fill(0);
+            document.getElementById("pz-hint").textContent = "Tap cells to match the glowing pattern";
+
+            const content = document.getElementById("pz-content");
+            const grid = document.createElement("div");
+            grid.className = "puzzle-grid";
+            grid.id = "pz-grid";
+
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement("div");
+                cell.className = "puzzle-cell" + (puzzleTarget[i] ? " target-hint" : "");
+                cell.onclick = () => toggleCell(i);
+                cell.id = "pz-cell-" + i;
+                grid.appendChild(cell);
+            }
+
+            content.innerHTML = "";
+            content.appendChild(grid);
+        }
+
+        function renderQuizPuzzle(quiz) {
+            currentQuiz = quiz;
+            selectedQuizAnswer = null;
+            document.getElementById("pz-hint").textContent = "Choose the correct answer";
+
+            const content = document.getElementById("pz-content");
+            content.innerHTML = `
+                <div class="puzzle-question">${quiz.question}</div>
+                <div class="quiz-options" id="quiz-options"></div>
+            `;
+
+            const options = document.getElementById("quiz-options");
+            quiz.options.forEach((option, index) => {
+                const btn = document.createElement("button");
+                btn.className = "quiz-option";
+                btn.textContent = option;
+                btn.onclick = () => chooseQuizAnswer(index);
+                btn.id = "quiz-option-" + index;
+                options.appendChild(btn);
+            });
+        }
+
+        function chooseQuizAnswer(index) {
+            selectedQuizAnswer = index;
+            currentQuiz.options.forEach((_, i) => {
+                document.getElementById("quiz-option-" + i).classList.toggle("selected", i === index);
+            });
+
+            const correct = index === currentQuiz.answer;
+            if (correct) {
+                document.getElementById("quiz-option-" + index).classList.add("correct");
+                setPuzzleSolved(true);
+            } else {
+                setPuzzleSolved(false);
+                showNotif("❌ Wrong answer. Try again.");
+            }
+        }
+
+        function renderMathPuzzle(problem) {
+            currentMath = problem;
+            document.getElementById("pz-hint").textContent = "Solve the problem to activate the relic";
+
+            const content = document.getElementById("pz-content");
+            content.innerHTML = `
+                <div class="puzzle-question">${problem.question}</div>
+                <input type="text" class="puzzle-input" id="math-answer" placeholder="Type your answer">
+            `;
+
+            const input = document.getElementById("math-answer");
+            input.addEventListener("input", () => {
+                const value = input.value.trim().replace(/\s+/g, "");
+                setPuzzleSolved(value === currentMath.answer);
+            });
+        }
+
+        function toggleCell(i) {
+            puzzleGrid[i] = puzzleGrid[i] ? 0 : 1;
+            const cell = document.getElementById("pz-cell-" + i);
+            cell.classList.toggle("selected", puzzleGrid[i] === 1);
+
+            const solved = puzzleGrid.every((v, idx) => v === puzzleTarget[idx]);
+            if (solved) {
+                for (let j = 0; j < 9; j++) {
+                    const c = document.getElementById("pz-cell-" + j);
+                    if (puzzleGrid[j]) c.classList.add("correct");
+                }
+            }
+            setPuzzleSolved(solved);
+        }
+
+        function closePuzzle() {
+            document.getElementById("puzzle-overlay").classList.remove("open");
+            puzzleItemId = null;
+            activePuzzleMode = null;
+            puzzleTarget = [];
+            puzzleGrid = [];
+            currentQuiz = null;
+            selectedQuizAnswer = null;
+            currentMath = null;
+            setPuzzleSolved(false);
+        }
+
+        function confirmPuzzle() {
+            if (puzzleItemId === null || !puzzleSolved) return;
+            const item = ITEMS_DB.find(i => i.id === puzzleItemId);
+            state.items[puzzleItemId].activated = true;
+            closePuzzle();
+            showNotif(`✨ ${item.emoji} ${item.name} activated! +${item.income}/sec`);
+            saveGame();
+            renderItems();
+            updateHUD();
+        }
+
+        function selectArea(areaId) {
+            const areaIdx = AREAS.findIndex(a => a.id === areaId);
+            if (!state.areas[areaIdx]) {
+                const cost = AREA_UNLOCK_COST[areaIdx];
+                if (state.coins >= cost) {
+                    state.coins -= cost;
+                    state.areas[areaIdx] = true;
+                    showNotif(`🗺️ ${AREAS[areaIdx].label} unlocked!`);
+                    saveGame();
+                } else {
+                    showNotif(`🔒 Need 💵${cost.toLocaleString()} to unlock ${AREAS[areaIdx].label}`);
+                    return;
+                }
+            }
+            state.activeArea = areaId;
+            renderTabs();
+            renderItems();
+            updateHUD();
+        }
+
+        function updateHUD() {
+            const ips = getIncomePerSec();
+            document.getElementById("coin-display").textContent = "💵 " + state.coins.toLocaleString();
+            document.getElementById("rate-display").textContent = "+" + ips + "/sec";
+            document.getElementById("stat-total").textContent = "💵 " + state.totalEarned.toLocaleString();
+            document.getElementById("stat-active").textContent = "✨ " + getActiveCount();
+            document.getElementById("stat-rate").textContent = "⚡ " + ips;
+        }
+
+        function renderTabs() {
+            const container = document.getElementById("area-tabs");
+            container.innerHTML = "";
+            AREAS.forEach((area, idx) => {
+                const btn = document.createElement("button");
+                const locked = !state.areas[idx];
+                let label = area.label;
+                if (locked) label += ` (🪙${AREA_UNLOCK_COST[idx].toLocaleString()})`;
+                btn.textContent = label;
+                btn.className = "area-tab" + (state.activeArea === area.id ? " active-" + area.id : "");
+                btn.onclick = () => selectArea(area.id);
+                container.appendChild(btn);
+            });
+        }
+
+        function renderItems() {
+            const list = document.getElementById("item-list");
+            list.innerHTML = "";
+            const areaIdx = AREAS.findIndex(a => a.id === state.activeArea);
+
+            if (!state.areas[areaIdx]) {
+                list.innerHTML = `<div class="area-locked"><span class="lock-icon">🔒</span>This area is locked.<br>Tap the tab to unlock it.</div>`;
+                return;
+            }
+
+            const areaItems = ITEMS_DB.filter(i => i.area === state.activeArea);
+
+            areaItems.forEach(item => {
+                const istate = state.items[item.id];
+                const card = document.createElement("div");
+                let cardClass = "item-card";
+                if (istate.activated) cardClass += " activated";
+                else if (istate.unlocked) cardClass += " unlocked-not-active";
+                else if (state.coins < item.cost) cardClass += " dim";
+                card.className = cardClass;
+
+                const iconWrap = document.createElement("div");
+                iconWrap.className = "item-icon-wrap" + (istate.activated ? " glow" : "");
+                iconWrap.textContent = item.emoji;
+
+                const info = document.createElement("div");
+                info.className = "item-info";
+
+                const name = document.createElement("div");
+                name.className = "item-name";
+                name.textContent = item.name;
+
+                const desc = document.createElement("div");
+                desc.className = "item-desc";
+                const puzzleLabel = item.puzzleType === "math" ? "Solve the problem" : item.puzzleType === "quiz" ? "Answer the question" : "Solve the puzzle";
+                if (istate.activated) {
+                    desc.textContent = `✅ Active · +${item.income} coins/sec`;
+                } else if (istate.unlocked) {
+                    desc.textContent = `🔮 ${puzzleLabel} to activate`;
+                } else {
+                    desc.textContent = `+${item.income}/sec · Cost: 💵${item.cost.toLocaleString()}`;
+                }
+
+                info.appendChild(name);
+                info.appendChild(desc);
+
+                if (istate.activated) {
+                    const bar = document.createElement("div");
+                    bar.className = "item-bar";
+                    info.appendChild(bar);
+                }
+
+                const action = document.createElement("div");
+                action.className = "item-action";
+                const btn = document.createElement("button");
+
+                if (istate.activated) {
+                    btn.className = "btn-active";
+                    btn.textContent = "⚡ Active";
+                } else if (istate.unlocked) {
+                    btn.className = "btn-puzzle";
+                    btn.textContent = item.puzzleType === "math" ? "➗ Solve" : item.puzzleType === "quiz" ? "❓ Answer" : "🧩 Puzzle";
+                    btn.onclick = () => openPuzzle(item.id);
+                } else if (state.coins >= item.cost) {
+                    btn.className = "btn-buy";
+                    btn.textContent = "💵 Buy";
+                    btn.onclick = () => buyItem(item.id);
+                } else {
+                    btn.className = "btn-buy";
+                    btn.textContent = `💵 ${item.cost.toLocaleString()}`;
+                    btn.disabled = true;
+                }
+
+                action.appendChild(btn);
+                card.appendChild(iconWrap);
+                card.appendChild(info);
+                card.appendChild(action);
+                list.appendChild(card);
+            });
+        }
+
+        function buyItem(itemId) {
+            const item = ITEMS_DB.find(i => i.id === itemId);
+            if (!item || state.coins < item.cost || state.items[itemId].unlocked) return;
+            state.coins -= item.cost;
+            state.items[itemId].unlocked = true;
+            const actionText = item.puzzleType === "math" ? "Solve the problem" : item.puzzleType === "quiz" ? "Answer the question" : "Solve the puzzle";
+            showNotif(`${item.emoji} ${item.name} purchased! ${actionText} to activate.`);
+            saveGame();
+            renderItems();
+            updateHUD();
+        }
+
+        document.getElementById("tap-zone").addEventListener("click", (e) => {
+            addCoins(1);
+            updateHUD();
+            spawnFloatCoin(e.clientX, e.clientY);
+        });
+
+        function spawnFloatCoin(x, y) {
+            const el = document.createElement("div");
+            el.className = "float-coin";
+            el.textContent = "+💵";
+            el.style.left = (x - 10) + "px";
+            el.style.top = (y - 20) + "px";
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 900);
+        }
+
+        let notifTimer = null;
+        function showNotif(msg) {
+            const el = document.getElementById("notif");
+            el.textContent = msg;
+            el.classList.add("show");
+            clearTimeout(notifTimer);
+            notifTimer = setTimeout(() => el.classList.remove("show"), 3200);
+        }
+
+        setInterval(() => {
+            const ips = getIncomePerSec();
+            if (ips > 0) {
+                addCoins(ips);
+                updateHUD();
+            }
+        }, 1000);
+
+        setInterval(saveGame, 15000);
+
+        (function () {
+            const canvas = document.getElementById("bg-canvas");
+            const ctx = canvas.getContext("2d");
+            const RUNES = ["✦", "◈", "⬡", "⬢", "⟡", "✧", "⬟", "◇"];
+            let particles = [];
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            resize();
+            window.addEventListener("resize", resize);
+
+            for (let i = 0; i < 22; i++) {
+                particles.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight,
+                    vx: (Math.random() - 0.5) * 0.3,
+                    vy: -Math.random() * 0.4 - 0.1,
+                    size: Math.random() * 10 + 6,
+                    alpha: Math.random() * 0.3 + 0.05,
+                    rune: RUNES[Math.floor(Math.random() * RUNES.length)],
+                    color: Math.random() > 0.5 ? "#c97b3a" : "#7b3ac9",
+                });
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.font = `${p.size}px serif`;
+                    ctx.fillText(p.rune, p.x, p.y);
+                    ctx.restore();
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.y < -20) { p.y = canvas.height + 20; p.x = Math.random() * canvas.width; }
+                    if (p.x < -20) p.x = canvas.width + 20;
+                    if (p.x > canvas.width + 20) p.x = -20;
+                });
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        loadGame();
+        normalizeLoadedState();
+        renderTabs();
+        renderItems();
+        updateHUD();
+
+    </script>
+</body>
+
+</html>
